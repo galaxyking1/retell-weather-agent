@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="refresh" content="30" />
+  <title>Weather Agent Monitoring</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --card: #1a2332;
+      --text: #e7ecf3;
+      --muted: #8b9bb4;
+      --accent: #3dffa8;
+      --warn: #ffb020;
+      --danger: #ff5c7a;
+      --border: #2a3548;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(1200px 600px at 10% -10%, #1a2a44 0%, var(--bg) 55%);
+      color: var(--text);
+      margin: 0;
+      padding: 28px;
+      min-height: 100vh;
+    }
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 650;
+      margin: 0 0 6px;
+      letter-spacing: -0.02em;
+    }
+    .sub {
+      color: var(--muted);
+      margin-bottom: 24px;
+      font-size: 0.95rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 18px 16px;
+    }
+    .metric {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+    .metric.warn { color: var(--warn); }
+    .metric.danger { color: var(--danger); }
+    .label {
+      color: var(--muted);
+      margin-top: 6px;
+      font-size: 0.85rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .ok { color: var(--accent); }
+    .fail { color: var(--danger); }
+    .footer {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+    code {
+      background: #0c1118;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.85em;
+    }
+  </style>
+</head>
+<body>
+  <h1>🌤️ Weather Agent Monitoring</h1>
+  <p class="sub">Retell AI webhook · live metrics · auto-refresh every 30s</p>
+
+  <div class="grid">
+    <div class="card">
+      <div class="metric" id="uptime">--</div>
+      <div class="label">Server Uptime</div>
+    </div>
+    <div class="card">
+      <div class="metric" id="requests">--</div>
+      <div class="label">Total Requests</div>
+    </div>
+    <div class="card">
+      <div class="metric" id="success">--%</div>
+      <div class="label">Success Rate</div>
+    </div>
+    <div class="card">
+      <div class="metric" id="latency">--ms</div>
+      <div class="label">Avg Response Time</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label" style="margin-bottom: 12px; margin-top: 0;">Recent interactions</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>City</th>
+          <th>Status</th>
+          <th>Latency</th>
+          <th>Detail</th>
+        </tr>
+      </thead>
+      <tbody id="recent">
+        <tr><td colspan="5" style="color: var(--muted)">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="footer">
+    Endpoints: <code>/health</code> · <code>/stats</code> · <code>POST /get-weather</code> ·
+    <code>/test-weather?city=London</code>
+  </p>
+
+  <script>
+    function load() {
+      fetch('/stats')
+        .then((r) => r.json())
+        .then((data) => {
+          document.getElementById('uptime').textContent = data.uptime || '--';
+          document.getElementById('requests').textContent = data.totalRequests ?? '--';
+          const rate = data.successRate ?? 0;
+          const successEl = document.getElementById('success');
+          successEl.textContent = rate + '%';
+          successEl.className = 'metric' + (rate < 90 ? (rate < 70 ? ' danger' : ' warn') : '');
+
+          const lat = data.avgLatency ?? 0;
+          const latEl = document.getElementById('latency');
+          latEl.textContent = lat + 'ms';
+          latEl.className = 'metric' + (lat > 2000 ? ' danger' : lat > 1500 ? ' warn' : '');
+
+          const tbody = document.getElementById('recent');
+          const rows = (data.recent || []).slice(0, 20);
+          if (!rows.length) {
+            tbody.innerHTML = '<tr><td colspan="5" style="color: var(--muted)">No requests yet</td></tr>';
+            return;
+          }
+          tbody.innerHTML = rows.map((r) => {
+            const t = r.timestamp ? new Date(r.timestamp).toLocaleTimeString() : '--';
+            const status = r.success
+              ? '<span class="ok">OK</span>'
+              : '<span class="fail">FAIL</span>';
+            return `<tr>
+              <td>${t}</td>
+              <td>${r.city || '—'}</td>
+              <td>${status}</td>
+              <td>${r.latencyMs ?? '—'}ms</td>
+              <td>${r.errorMessage || '—'}</td>
+            </tr>`;
+          }).join('');
+        })
+        .catch(() => {
+          document.getElementById('uptime').textContent = 'offline';
+        });
+    }
+    load();
+  </script>
+</body>
+</html>
