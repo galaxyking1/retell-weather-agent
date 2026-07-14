@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.local
+*.log
+.DS_Store
+.vercel
+.idea/
+.vscode/
+coverage/
+dist/
+tmp/
+*.mp4
+.demo/
